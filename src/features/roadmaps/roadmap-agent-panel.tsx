@@ -102,6 +102,16 @@ function ReplyLine({
       </button>
     ) : part.kind === "strong" ? (
       <strong key={index}>{part.text}</strong>
+    ) : part.kind === "link" ? (
+      <a
+        key={index}
+        className="agent-reply-source"
+        href={part.href}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+      >
+        {part.text}
+      </a>
     ) : (
       part.text
     ),
@@ -187,6 +197,10 @@ export function RoadmapAgentPanel({
   const [constraintsOpen, setConstraintsOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  // The composer web switch: on for the next message only, so a slow priced web search never runs by accident afterwards.
+  const [web, setWeb] = useState(false);
+  // When the message with a web search was sent, so the wait shows its seconds.
+  const [webSince, setWebSince] = useState<number | null>(null);
   const { conversation, work } = agent;
   const proposal = conversation?.currentProposal;
   // A reply that just arrived appears word by word; the backend sends it whole, once it has passed validation.
@@ -364,7 +378,14 @@ export function RoadmapAgentPanel({
       shareLocation(text, true);
       return;
     }
-    restore(text, await agent.send(text));
+    const withWeb = web;
+    setWeb(false);
+    if (withWeb) setWebSince(Date.now());
+    try {
+      restore(text, await agent.send(text, "chat", undefined, undefined, withWeb));
+    } finally {
+      setWebSince(null);
+    }
   }
   /**
    * Asks the browser only after this action. Without coordinates, a typed request reaches the backend only
@@ -577,6 +598,12 @@ export function RoadmapAgentPanel({
                     <span aria-hidden="true" />
                     <span aria-hidden="true" />
                   </p>
+                  {webSince !== null && (
+                    <p className="agent-web-wait" role="status">
+                      🌐 Đang tìm trên web…{" "}
+                      {Math.max(0, Math.round((now - webSince) / 1000))} giây
+                    </p>
+                  )}
                 </div>
               )}
             </>
@@ -779,6 +806,19 @@ export function RoadmapAgentPanel({
             }}
           />
           <div className="agent-composer-row">
+            {conversation && (
+              <button
+                type="button"
+                className="agent-composer-web"
+                aria-pressed={web}
+                aria-label="Tìm thêm trên web cho tin nhắn này"
+                title="Tìm thêm tối đa 5 địa điểm trên web cho tin nhắn kế tiếp (chậm hơn, chỉ để tham khảo)"
+                disabled={blocked}
+                onClick={() => setWeb((value) => !value)}
+              >
+                🌐 Web
+              </button>
+            )}
             {conversation && (
               <button
                 type="button"

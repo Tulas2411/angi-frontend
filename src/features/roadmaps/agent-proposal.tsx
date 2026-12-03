@@ -49,6 +49,14 @@ export function AgentValidationNotice({
   );
 }
 
+/** How the backend chose the plan's dishes, shown beside the total. */
+const basisLabels = {
+  personalized: "🎯 Theo khẩu vị của bạn",
+  community: "👥 Theo món cộng đồng yêu thích",
+  rating: "⭐ Theo đánh giá chung",
+  mixed: "🔀 Kết hợp nhiều cách chọn món",
+} as const;
+
 const statuses: Record<AgentProposal["status"], string> = {
   ready: "Chờ bạn xác nhận",
   invalid: "Cần điều chỉnh",
@@ -205,6 +213,14 @@ export function AgentProposalPreview({
           )}
           {budgetAmount === null && budgetUnrestricted && (
             <span className="helper">Chưa đặt ngân sách</span>
+          )}
+          {proposal.snapshot.basis && (
+            <span
+              className="agent-proposal-basis"
+              data-basis={proposal.snapshot.basis}
+            >
+              {basisLabels[proposal.snapshot.basis]}
+            </span>
           )}
         </p>
         {days.length > 1 && (
