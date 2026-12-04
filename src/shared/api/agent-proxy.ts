@@ -12,6 +12,7 @@ export function agentOperation(method: string, endpoint: string) {
     method === "POST" &&
     new RegExp(`^agent/conversations/${id}/(messages|confirm)$`).test(endpoint)
   )
-    return { status: 200, timeoutMs: 65000 };
+    // A message with a web search waits for it beside the chat turn: its backend timeout is 100 s, though it usually takes 10–25 s.
+    return { status: 200, timeoutMs: 130000 };
   return null;
 }

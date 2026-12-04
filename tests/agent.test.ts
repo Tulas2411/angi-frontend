@@ -117,6 +117,28 @@ describe("Agent chat presentation rules", () => {
       },
     ]);
   });
+  it("shows a web source as a link with its site name only", () => {
+    expect(
+      agentReplyBlocks(
+        "- Phở Thìn (phở tái lăn): nổi tiếng https://www.example.vn/pho-thin?a=1",
+        [],
+      ),
+    ).toEqual([
+      {
+        kind: "bullets",
+        items: [
+          [
+            { kind: "text", text: "Phở Thìn (phở tái lăn): nổi tiếng " },
+            {
+              kind: "link",
+              text: "example.vn",
+              href: "https://www.example.vn/pho-thin?a=1",
+            },
+          ],
+        ],
+      },
+    ]);
+  });
 });
 describe("Agent request and commit rules", () => {
   it("validates content including whitespace and the 4000-character limit", () => {

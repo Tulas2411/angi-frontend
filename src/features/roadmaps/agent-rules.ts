@@ -61,7 +61,8 @@ export function agentRevealNext(text: string, shown: number) {
 
 export type AgentInline =
   | { kind: "text" | "strong"; text: string }
-  | { kind: "item"; text: string; itemKey: string };
+  | { kind: "item"; text: string; itemKey: string }
+  | { kind: "link"; text: string; href: string };
 export type AgentReplyBlock =
   | { kind: "paragraph"; lines: AgentInline[][] }
   | { kind: "bullets" | "numbers"; items: AgentInline[][] };
@@ -79,9 +80,23 @@ function agentInlines(text: string, links: ReadonlyMap<string, string>) {
         const itemKey = position % 2 === 1 ? links.get(piece) : undefined;
         return itemKey
           ? [{ kind: "item", text: piece, itemKey }]
-          : [{ kind: plain, text: piece }];
+          : agentWebLinks(piece, plain);
       },
     );
+  });
+}
+
+/** Any http(s) URL in reply text becomes a link showing only its site name (in practice only the backend web search block writes URLs); other text stays as it is. */
+function agentWebLinks(text: string, plain: "text" | "strong"): AgentInline[] {
+  return text.split(/(https?:\/\/[^\s)]+)/).flatMap((piece, index): AgentInline[] => {
+    if (!piece) return [];
+    if (index % 2 === 0) return [{ kind: plain, text: piece }];
+    try {
+      const url = new URL(piece);
+      return [{ kind: "link", text: url.hostname.replace(/^www\./, ""), href: url.href }];
+    } catch {
+      return [{ kind: plain, text: piece }];
+    }
   });
 }
 

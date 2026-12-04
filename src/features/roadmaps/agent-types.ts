@@ -92,6 +92,8 @@ export interface AgentProposal {
     daySummaries?: { dayNumber: number; summary: string }[] | null;
     /** What to know before saving; written by the backend. Older drafts have none. */
     notes?: string[] | null;
+    /** How the dishes were chosen: by the user's taste, community likes, rating (no taste ranking) or a mix. Older drafts have none. */
+    basis?: "personalized" | "community" | "rating" | "mixed" | null;
   };
   validation: AgentValidation;
   expiresAt: string;
@@ -135,6 +137,8 @@ export interface AgentMessageRequest {
   selectedItemKey?: string;
   command?: AgentCommand;
   confirmedState?: AgentState;
+  /** The composer web switch: this message also runs one bounded web search, shown as reference under the reply. */
+  webSearch?: boolean;
 }
 export interface AgentTurn {
   status: "completed" | "processing";
