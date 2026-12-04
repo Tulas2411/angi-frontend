@@ -350,6 +350,7 @@ export function useAgentConversation({
     command: AgentCommand = "chat",
     selectedItemKey?: string,
     confirmedState?: AgentState,
+    webSearch = false,
   ) {
     const value = current.current;
     if (
@@ -370,6 +371,7 @@ export function useAgentConversation({
       ...(confirmedState
         ? { confirmedState: agentConfirmedState(confirmedState) }
         : {}),
+      ...(webSearch ? { webSearch: true } : {}),
     });
   }
   /** Replays the same message ID after an unknown outcome, under the conversation's current version. */
