@@ -46,9 +46,24 @@ describe("Agent chat presentation rules", () => {
     ]);
     expect(agentPromptSuggestions(null).map((prompt) => prompt.label)).toEqual([
       "Lập lịch ăn uống",
-      "Bữa trưa hợp ngân sách",
+      "Gợi ý bữa trưa ngon",
       "Món đặc trưng nên thử",
     ]);
+    const state = agentConversation().state;
+    expect(
+      agentPromptSuggestions({
+        ...state,
+        maxPricePerMeal: null,
+        budgetAmount: 1000000,
+      })[1].label,
+    ).toBe("Bữa trưa hợp ngân sách ở Đà Nẵng");
+    expect(
+      agentPromptSuggestions({
+        ...state,
+        maxPricePerMeal: null,
+        budgetAmount: null,
+      })[1].label,
+    ).toBe("Gợi ý bữa trưa ngon ở Đà Nẵng");
   });
   it("reveals a reply in whole words and finishes in a bounded number of steps", () => {
     const text = "Mình đề xuất món Mì Quảng cho bữa trưa nhé";
