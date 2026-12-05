@@ -38,9 +38,12 @@ export function agentPromptSuggestions(
       command: "plan_trip",
     },
     {
+      // The backend caps lunch only with a price per meal or a trip budget over known days; with neither it suggests freely.
       label: state?.maxPricePerMeal
         ? `Bữa trưa dưới ${vnd(state.maxPricePerMeal)}${place}`
-        : `Bữa trưa hợp ngân sách${place}`,
+        : state?.budgetAmount && state.numDays
+          ? `Bữa trưa hợp ngân sách${place}`
+          : `Gợi ý bữa trưa ngon${place}`,
       command: "suggest_lunch",
     },
     { label: `Món đặc trưng nên thử${place}`, command: "suggest_specialty" },
