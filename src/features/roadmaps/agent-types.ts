@@ -110,13 +110,13 @@ export interface AgentConversation {
   processing: boolean;
   messages: AgentTranscript[];
   currentProposal: AgentProposal | null;
-  /** Messages left for this user in the last 24 hours, across all conversations. */
+  /** Messages left for this user today (Vietnam day), across all conversations. */
   quota?: AgentQuota | null;
 }
 export interface AgentQuota {
   remaining: number;
   limit: number;
-  /** When the oldest counted message comes back; null while none is counted. */
+  /** The next 0:00 Vietnam time, when the whole allowance comes back. */
   resetsAt?: string | null;
 }
 /** The starter buttons above an empty chat; the backend runs the search each one means instead of having the model read the label. */
