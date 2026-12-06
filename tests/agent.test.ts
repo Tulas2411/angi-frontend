@@ -28,9 +28,9 @@ import { agentConversation, agentProposal } from "./fixtures/agent";
 afterEach(() => vi.unstubAllGlobals());
 describe("Agent chat presentation rules", () => {
   it("says when messages come back", () => {
-    const at = new Date(2026, 10, 19, 7, 5).toISOString();
-    expect(agentQuotaReset(at)).toBe("Có thêm lượt lúc 07:05 ngày 19/11");
-    expect(agentQuotaReset(null)).toBe("Mỗi lượt hồi sau 24 giờ");
+    const at = new Date(2026, 10, 19, 0, 0).toISOString();
+    expect(agentQuotaReset(at)).toBe("Hồi đủ lượt lúc 00:00 ngày 19/11");
+    expect(agentQuotaReset(null)).toBe("Hồi đủ lượt lúc 0:00 mỗi ngày");
   });
   it("suggests only from what the conversation knows", () => {
     expect(agentPromptSuggestions(agentConversation().state)).toEqual([
