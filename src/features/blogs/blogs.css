@@ -868,37 +868,214 @@
   box-shadow: var(--shadow);
   font-size: 13px;
 }
-/* The pins of the map carry the name of the dish. */
-.blog-map-pin {
-  display: inline-flex;
+/*
+ * One marker per spot, drawn like a diagram: a dot on the spot and, for every dish eaten
+ * there, a thin line leaving in its own direction to a label. The marker itself has no
+ * size; the lines and labels are placed around its centre (the spot).
+ */
+.blog-map-spot {
+  position: relative;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+/* A spot under the pointer or keyboard comes in front of a neighbour it overlaps. */
+.blog-map-spot:hover,
+.blog-map-spot:focus-visible {
+  z-index: 2;
+  outline: none;
+}
+.blog-map-spot:focus-visible .blog-map-spot-dot {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.blog-map-spot-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+/*
+ * Each line has a length of 1 (pathLength), so the dash offset draws it from the dot out to
+ * its label. Lines leave one after another (--order), which makes a spot unfold.
+ */
+.blog-map-spot-lines polyline {
+  fill: none;
+  stroke: var(--coral);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 260ms cubic-bezier(0.3, 0.7, 0.4, 1)
+    calc(var(--order, 0) * 40ms);
+}
+/* Open, the dot is a small anchor; closed, it grows into a badge with the dish count. */
+.blog-map-spot-dot {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 8px;
-  border: 2px solid #ffffff;
-  border-radius: 999px;
-  background: var(--coral);
+  width: 14px;
+  height: 14px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: var(--shadow);
+  transition:
+    top 220ms ease,
+    left 220ms ease,
+    width 220ms ease,
+    height 220ms ease;
+}
+.blog-map-spot-count {
   color: #ffffff;
-  font: inherit;
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.blog-map-spot[data-state="closed"] .blog-map-spot-dot {
+  top: -12px;
+  left: -12px;
+  width: 24px;
+  height: 24px;
+}
+.blog-map-spot[data-state="closed"] .blog-map-spot-count {
+  opacity: 1;
+}
+/* Closed: lines drawn back into the dot, labels shrunk toward it and faded out. */
+.blog-map-spot[data-state="closed"] .blog-map-spot-lines polyline {
+  stroke-dashoffset: 1;
+  transition-delay: 0ms;
+}
+.blog-map-spot[data-state="closed"] .blog-map-spot-label {
+  opacity: 0;
+  scale: 0.6;
+  pointer-events: none;
+  transition-delay: 0ms;
+}
+/* A closed spot opens while the pointer or keyboard is on it, to peek at its dishes. */
+.blog-map-spot[data-state="closed"]:hover .blog-map-spot-lines polyline,
+.blog-map-spot[data-state="closed"]:focus-visible
+  .blog-map-spot-lines
+  polyline {
+  stroke-dashoffset: 0;
+}
+.blog-map-spot[data-state="closed"]:hover .blog-map-spot-label,
+.blog-map-spot[data-state="closed"]:focus-visible .blog-map-spot-label {
+  opacity: 1;
+  scale: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-map-spot-lines polyline,
+  .blog-map-spot-dot,
+  .blog-map-spot-count,
+  .blog-map-spot-label {
+    transition: none;
+  }
+}
+.blog-map-spot-label {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: 200px;
+  padding: 3px 9px 3px 4px;
+  border: 2px solid var(--coral);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
   box-shadow: var(--shadow);
+  /* Labels arrive just after their line has reached them. */
+  transition:
+    opacity 200ms ease calc(120ms + var(--order, 0) * 40ms),
+    scale 240ms cubic-bezier(0.3, 0.7, 0.4, 1.2)
+      calc(120ms + var(--order, 0) * 40ms);
 }
-.blog-map-pin[data-tone="1"] {
+/*
+ * The label hangs off the flat end of its line (placed by `left`, or `right` on the left
+ * side) and grows from the point that touches it. `translate` rather than `transform`
+ * keeps that point fixed while `scale` changes.
+ */
+.blog-map-spot-label[data-side="right"] {
+  translate: 0 -50%;
+  transform-origin: left center;
+}
+.blog-map-spot-label[data-side="left"] {
+  translate: 0 -50%;
+  transform-origin: right center;
+}
+.blog-map-spot-day {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #ffffff;
+  font-size: 10px;
+}
+/* A long dish name wraps inside its label rather than being cut. */
+.blog-map-spot-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Colours by the first day a dish is eaten (day 1 keeps the coral of the brand). */
+.blog-map-spot-label[data-tone="1"] {
+  border-color: #d97706;
+}
+.blog-map-spot-label[data-tone="1"] .blog-map-spot-day,
+.blog-map-spot-lines polyline[data-tone="1"] {
   background: #d97706;
+  stroke: #d97706;
 }
-.blog-map-pin[data-tone="2"] {
+.blog-map-spot-label[data-tone="2"] {
+  border-color: #16a34a;
+}
+.blog-map-spot-label[data-tone="2"] .blog-map-spot-day,
+.blog-map-spot-lines polyline[data-tone="2"] {
   background: #16a34a;
+  stroke: #16a34a;
 }
-.blog-map-pin[data-tone="3"] {
+.blog-map-spot-label[data-tone="3"] {
+  border-color: #7c3aed;
+}
+.blog-map-spot-label[data-tone="3"] .blog-map-spot-day,
+.blog-map-spot-lines polyline[data-tone="3"] {
   background: #7c3aed;
+  stroke: #7c3aed;
 }
-.blog-map-pin[data-tone="4"] {
+.blog-map-spot-label[data-tone="4"] {
+  border-color: #0891b2;
+}
+.blog-map-spot-label[data-tone="4"] .blog-map-spot-day,
+.blog-map-spot-lines polyline[data-tone="4"] {
   background: #0891b2;
+  stroke: #0891b2;
+}
+.blog-map-spot-label[data-tone="more"] {
+  padding-left: 9px;
+  border-color: var(--muted);
+  color: var(--muted);
+  font-weight: 600;
+}
+.blog-map-spot-lines polyline[data-tone="more"] {
+  stroke: var(--muted);
+  stroke-width: 1.5;
 }
 
 /* The photos of the blog, two to a row; a press opens one full size. */
@@ -1317,18 +1494,24 @@
   border-color: rgb(255 255 255 / 0.6);
   background: rgb(255 255 255 / 0.26);
 }
-.blog-hero-section:has(.blog-hero-media) .blog-article-actions .button[aria-pressed="true"] {
+.blog-hero-section:has(.blog-hero-media)
+  .blog-article-actions
+  .button[aria-pressed="true"] {
   border-color: var(--coral);
   background: var(--coral);
   color: #ffffff;
 }
 /* The report button reads as a quiet link, without the underline. */
-.blog-hero-section:has(.blog-hero-media) .blog-article-actions .button-tertiary {
+.blog-hero-section:has(.blog-hero-media)
+  .blog-article-actions
+  .button-tertiary {
   border-color: rgb(255 255 255 / 0.32);
   background: rgb(255 255 255 / 0.14);
   text-decoration: none;
 }
-.blog-hero-section:has(.blog-hero-media) .blog-article-actions .button-tertiary:hover {
+.blog-hero-section:has(.blog-hero-media)
+  .blog-article-actions
+  .button-tertiary:hover {
   border-color: rgb(255 255 255 / 0.6);
   background: rgb(255 255 255 / 0.26);
   text-decoration: none;
@@ -1492,19 +1675,6 @@
 .blog-comment-delete:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-/* ---------------------------------------------------------------- editor */
-.blog-editor .textarea {
-  min-height: 360px;
-}
-.blog-editor-side {
-  position: static;
-}
-.blog-publish-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 /* --------------------------------------------------------------- loading */
