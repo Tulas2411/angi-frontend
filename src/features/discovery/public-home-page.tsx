@@ -5,56 +5,208 @@ import { navigationFor } from "@/components/site/navigation";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteNav } from "@/components/site/site-nav";
-import { Icon } from "@/components/ui/primitives";
 import type { AuthUserDto } from "@/features/auth/types";
-import { roadmapRoutes } from "@/features/roadmaps/routes";
-import { Button, Input } from "@/shared/ui";
-import { HomeDishCollection } from "./home-dish-collection";
-import { createDishPhotos } from "./home-dish-layout";
-import {
-  HomePreferencePreview,
-  HomeRoadmapPreview,
-} from "./home-experience-preview";
-import {
-  homeSelectionHref,
-  homeTastes,
-  selectHomeDishes,
-  type HomeSelection,
-} from "./home-content";
+import { HomeReveal } from "./home-reveal";
 import { HomeRoadmapStart } from "./home-roadmap-start";
 import "./public-home.css";
 
-/** Stops on the hero route, in % of its box: the path's joints (x / 1440, y / 400). */
-const homeRouteStops: readonly (readonly [number, number])[] = [
-  [15.28, 62.5],
-  [29.17, 80],
-  [44.44, 52.5],
-  [59.72, 70],
-  [75, 42.5],
-  [88.89, 57.5],
+/** One stage of how ANGI works: a verb over a photograph, with a piece of the product. */
+interface HomeStage {
+  id: string;
+  verb: string;
+  text: string;
+  photo: { src: string; alt: string };
+}
+
+const stages: readonly HomeStage[] = [
+  {
+    id: "nem",
+    verb: "Nếm",
+    text: "Trả lời vài câu về khẩu vị. Mỗi lần bạn thích hay không thích một món, ANGI chỉnh lại gu của bạn, nên gợi ý sát dần theo thời gian.",
+    photo: {
+      src: "/assets/figma/roll-3.png",
+      alt: "Đĩa cơm tấm với sườn nướng, trứng ốp la, dưa leo và đồ chua",
+    },
+  },
+  {
+    id: "xep",
+    verb: "Xếp",
+    text: "Chọn điểm đến và số ngày. ANGI gom những quán gần nhau vào từng ngày, chia theo bữa, và tính quãng đường, thời gian đi giữa các điểm.",
+    photo: {
+      src: "/assets/figma/roll-2.png",
+      alt: "Bún thịt nướng với rau xanh, đồ chua và lạc rang",
+    },
+  },
+  {
+    id: "hoi",
+    verb: "Hỏi",
+    text: "Kể cho trợ lý AI nơi bạn đến, mấy ngày, bao nhiêu tiền. Trợ lý chỉ chọn món có thật trong danh mục và chỉ lưu khi bạn đồng ý.",
+    photo: {
+      src: "/assets/figma/roll-4.png",
+      alt: "Bánh cuốn nhân thịt với hành phi, chả lụa, rau thơm và nước chấm",
+    },
+  },
+  {
+    id: "di",
+    verb: "Đi",
+    text: "Quán do chính chủ quán cập nhật thực đơn và được kiểm duyệt viên xác minh. Đi xong, viết cẩm nang để chia sẻ lộ trình cho người sau.",
+    photo: {
+      src: "/assets/figma/restaurant.png",
+      alt: "Không gian một quán ăn",
+    },
+  },
 ];
 
-// Decorative taste bubbles floating around the hero photo.
-const heroTasteChips = ["Đậm đà", "Thanh nhẹ", "Ấm bụng"] as const;
+/**
+ * Three photos beside the community section, chosen by the owner. `focus` is the
+ * object-position that keeps the subject in the square crop.
+ */
+const communityPhotos = [
+  {
+    src: "/assets/community/am-thuc-ha-noi.jpg",
+    alt: "Tranh minh họa tinh hoa ẩm thực Hà Nội với phở, bánh cuốn và chợ Đồng Xuân",
+    focus: "72% 50%",
+  },
+  {
+    src: "/assets/community/pho-co.jpg",
+    alt: "Một con phố cổ Hà Nội rợp cờ đỏ",
+    focus: "50% 45%",
+  },
+  {
+    src: "/assets/community/pho-bo.jpg",
+    alt: "Bát phở bò trên bàn gỗ, bên cạnh quẩy và hoa giấy",
+    focus: "50% 50%",
+  },
+] as const;
+
+/** The four features listed under the hero, each linking to its stage below. */
+const features: readonly {
+  id: string;
+  title: string;
+  line: string;
+  photo: string | null;
+}[] = [
+  {
+    id: "nem",
+    title: "Gợi ý theo khẩu vị",
+    line: "Học gu của bạn từ khảo sát và mỗi lượt thích, không thích.",
+    photo: "/assets/figma/dish-1.png",
+  },
+  {
+    id: "xep",
+    title: "Lộ trình từng ngày",
+    line: "Gom quán gần nhau theo bữa, có quãng đường và thời gian đi.",
+    photo: "/assets/figma/roadmap-map.png",
+  },
+  {
+    id: "hoi",
+    title: "Trợ lý AI",
+    line: "Lên kế hoạch qua trò chuyện, chỉ dùng món có trong danh mục.",
+    photo: null,
+  },
+  {
+    id: "di",
+    title: "Quán đã xác minh",
+    line: "Thực đơn do chủ quán cập nhật, được kiểm duyệt viên duyệt.",
+    photo: "/assets/figma/restaurant.png",
+  },
+];
 
 /**
- * Public homepage with a real RM-01 quick planner for Travelers. The taste,
- * roadmap preview and dish collection remain labelled editorial examples.
- * Only browser-safe user details cross into the account menu and quick planner.
+ * The piece of the product each stage shows, drawn as the app draws it (`data-ui`). The
+ * values are labelled examples; nothing here is read from or written to the backend.
  */
-export function PublicHomePage({
-  selection,
-  user = null,
-}: {
-  selection: HomeSelection;
-  user?: AuthUserDto | null;
-}) {
-  const dishes = selectHomeDishes(selection);
-  const filtered = Boolean(selection.query) || selection.taste !== "all";
+function StageFragment({ id }: { id: string }) {
+  if (id === "nem")
+    return (
+      <div className="hp-ui" data-ui aria-label="Ví dụ hồ sơ khẩu vị">
+        <p className="hp-ui-title">Gu của bạn</p>
+        <ul className="hp-ui-tags">
+          <li data-on="true">Đậm đà</li>
+          <li data-on="true">Cay vừa</li>
+          <li>Thanh nhẹ</li>
+          <li data-on="true">Món nước</li>
+          <li>Ngọt</li>
+        </ul>
+        <div className="hp-ui-vote">
+          <span>Bún bò Huế</span>
+          <span className="hp-ui-vote-buttons">
+            <span data-on="true">Thích</span>
+            <span>Không thích</span>
+          </span>
+        </div>
+        <p className="hp-ui-note">Ví dụ minh họa</p>
+      </div>
+    );
+  if (id === "xep")
+    return (
+      <div className="hp-ui" data-ui aria-label="Ví dụ một ngày trong lộ trình">
+        <p className="hp-ui-title">Ngày 1</p>
+        <ol className="hp-ui-day">
+          <li>
+            <span className="hp-ui-slot">Sáng</span>
+            <span>Bánh cuốn chả nướng</span>
+          </li>
+          <li className="hp-ui-leg">1,2 km · khoảng 6 phút đi xe máy</li>
+          <li>
+            <span className="hp-ui-slot">Trưa</span>
+            <span>Bún chả</span>
+          </li>
+          <li className="hp-ui-leg">0,8 km · khoảng 4 phút đi xe máy</li>
+          <li>
+            <span className="hp-ui-slot">Tối</span>
+            <span>Phở bò</span>
+          </li>
+        </ol>
+        <p className="hp-ui-note">Ví dụ minh họa</p>
+      </div>
+    );
+  if (id === "hoi")
+    return (
+      <div
+        className="hp-ui"
+        data-ui
+        aria-label="Ví dụ trò chuyện với trợ lý AI"
+      >
+        <p className="hp-ui-title">Trợ lý món ăn</p>
+        <p className="hp-ui-bubble" data-from="me">
+          3 ngày ở Hà Nội, khoảng 1 triệu, mình thích ăn cay.
+        </p>
+        <p className="hp-ui-bubble">
+          Mình đã xếp 3 ngày với 9 món trong danh mục, ước tính 940.000 đ. Bạn
+          muốn lưu vào lộ trình không?
+        </p>
+        <span className="hp-ui-actions">
+          <span data-on="true">Lưu lộ trình</span>
+          <span>Sửa tiếp</span>
+        </span>
+        <p className="hp-ui-note">Ví dụ minh họa</p>
+      </div>
+    );
+  return (
+    <div className="hp-ui" data-ui aria-label="Ví dụ quán đã xác minh">
+      <p className="hp-ui-title">Quán đã xác minh</p>
+      <p className="hp-ui-place">
+        <strong>Quán phở đầu ngõ</strong>
+        <span>Thực đơn do chủ quán cập nhật</span>
+      </p>
+      <p className="hp-ui-verified">Đã được kiểm duyệt viên xác minh</p>
+      <p className="hp-ui-note">Ví dụ minh họa</p>
+    </div>
+  );
+}
+
+/**
+ * Public homepage. The page asks ANGI's own question, "Hôm nay ăn gì?", and answers it at
+ * four scales: the real quick planner (RM-01) right under the question, then what ANGI
+ * does, how it works in four verbs, the dish roll, and a closing choice. Examples inside
+ * the stage fragments are labelled; every link goes to a real route.
+ */
+export function PublicHomePage({ user = null }: { user?: AuthUserDto | null }) {
   // The same header items as the Traveler pages (`PublicShell` / `AppShell`).
   const menu = navigationFor(user?.role ?? null);
   return (
-    <div className="home-page">
+    <div className="home-page hp">
       <a className="skip-link" href="#noi-dung">
         Đến nội dung chính
       </a>
@@ -77,273 +229,190 @@ export function PublicHomePage({
               prefetch={false}
               className="button button-primary site-join"
             >
-              Tham gia ANGI <span aria-hidden>↗</span>
+              Tham gia ANGI
             </Link>
           </>
         )}
       </SiteHeader>
+      <HomeReveal />
       <main id="noi-dung" tabIndex={-1}>
+        {/* The real planner (RM-01), with the dotted route running behind it. */}
         <HomeRoadmapStart role={user?.role ?? null} />
-        <section className="home-hero" aria-labelledby="home-title">
-          <div className="home-bubbles" aria-hidden>
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-          {/* A faint map route with its stops, running the full width of the screen. */}
-          <div className="home-route" aria-hidden>
-            <svg
-              className="home-route-line"
-              viewBox="0 0 1440 400"
-              preserveAspectRatio="none"
-            >
-              <path d="M0 300 C110 300 140 250 220 250 S330 320 420 320 S560 210 640 210 S780 280 860 280 S1000 170 1080 170 S1200 230 1280 230 S1390 150 1440 150" />
-            </svg>
-            {homeRouteStops.map(([x, y]) => (
-              <svg
-                key={x}
-                className="home-route-pin"
-                viewBox="0 0 24 32"
-                style={{ left: `${x}%`, top: `${y}%` }}
-              >
-                <path d="M12 0C5.4 0 0 5.2 0 11.6 0 20.3 12 32 12 32s12-11.7 12-20.4C24 5.2 18.6 0 12 0Z" />
-                <circle cx="12" cy="11.5" r="4.5" />
-              </svg>
-            ))}
-          </div>
-          <div className="home-hero-copy">
-            <p className="home-eyebrow">
-              <span className="home-dot" /> Người bạn đồng hành ẩm thực của bạn
-            </p>
-            <h2 id="home-title">
-              Ăn <span className="home-underline">đúng gu.</span>
-              <br />
-              Đi thật đã.
-            </h2>
-            <p className="home-hero-description">
-              Tìm món hợp khẩu vị, rồi biến những bữa ăn thành một lịch trình
-              đáng nhớ. Cùng ANGI khám phá Việt Nam theo gu của riêng bạn.
-            </p>
-            <div className="home-hero-actions">
-              <a
-                href="#goi-y"
-                className="button button-primary home-primary-cta"
-              >
-                Khám phá gu ăn <span aria-hidden>↗</span>
-              </a>
-              <a
-                href="#lich-trinh"
-                className="button button-secondary home-secondary-cta"
-              >
-                Xem roadmap mẫu <span aria-hidden>→</span>
-              </a>
-            </div>
-            <p className="home-guest-note">
-              {user
-                ? `Bạn đang đăng nhập với tài khoản ${user.displayName}.`
-                : "Thử khám phá ngay, chưa cần đăng nhập."}
-            </p>
-          </div>
-          <figure className="home-hero-visual">
-            <div className="home-hero-photo">
-              <Image
-                src="/assets/figma/roll-2.png"
-                alt="Bún thịt nướng với rau xanh, đồ chua và lạc rang"
-                fill
-                sizes="(max-width: 700px) 100vw, 50vw"
-                className="home-hero-image"
-              />
-            </div>
-            <div className="home-hero-inset">
-              <Image
-                src="/assets/figma/roll-1.png"
-                alt="Bánh mì trứng với rau thơm và đồ chua"
-                fill
-                sizes="(max-width: 700px) 120px, 180px"
-              />
-            </div>
-            <ul className="home-hero-chips" aria-hidden>
-              {heroTasteChips.map((chip) => (
-                <li key={chip}>{chip}</li>
-              ))}
-            </ul>
-            <figcaption className="home-hero-caption">
-              <span className="home-caption-symbol" aria-hidden>
-                ↗
-              </span>
-              <div>
-                <span>Từ một món hợp gu</span>
-                <strong>Đến cả hành trình ăn ngon.</strong>
-              </div>
-            </figcaption>
-          </figure>
-        </section>
-        <nav className="home-path" aria-label="Hành trình cùng ANGI">
-          <a href="#goi-y">
-            <span>01</span>
-            <div>
-              <strong>Hiểu gu của bạn</strong>
-              <p>Bắt đầu từ khẩu vị riêng.</p>
-            </div>
-            <span aria-hidden>↗</span>
-          </a>
-          <a href="#lich-trinh">
-            <span>02</span>
-            <div>
-              <strong>Ghép thành hành trình</strong>
-              <p>Mỗi ngày, một bữa đáng nhớ.</p>
-            </div>
-            <span aria-hidden>↗</span>
-          </a>
-          <a href="#mon-ngon">
-            <span>03</span>
-            <div>
-              <strong>Khám phá vị Việt</strong>
-              <p>Tìm cảm hứng cho chuyến đi.</p>
-            </div>
-            <span aria-hidden>↗</span>
-          </a>
-        </nav>
-        <HomePreferencePreview signedIn={Boolean(user)} />
-        <HomeRoadmapPreview
-          signedIn={Boolean(user)}
-          planHref={user?.role === "TRAVELER" ? roadmapRoutes.plan : undefined}
-        />
-        <section
-          id="mon-ngon"
-          className="home-collection"
-          aria-labelledby="collection-title"
-        >
-          <div className="home-section-heading">
-            <div>
-              <p className="home-eyebrow">Bộ sưu tập cảm hứng món Việt</p>
-              <h2 id="collection-title" tabIndex={-1}>
-                Nhìn thôi, đã thấy thèm.
-              </h2>
-              <p className="home-section-description">
-                Một món quen cũng có thể là khởi đầu của một chuyến đi mới.
-              </p>
-            </div>
-            <form action="/#mon-ngon" role="search" className="home-search">
-              <label htmlFor="home-food-search">
-                Bữa tiếp theo, bạn đang thèm gì?
-              </label>
-              <div className="home-search-box">
-                <Icon name="search" />
-                <Input
-                  key={selection.query}
-                  id="home-food-search"
-                  name="q"
-                  type="search"
-                  defaultValue={selection.query}
-                  maxLength={120}
-                  placeholder="Phở, bún chả, thanh nhẹ…"
-                  aria-describedby="home-search-help"
-                />
-                {selection.taste !== "all" && (
-                  <input type="hidden" name="taste" value={selection.taste} />
-                )}
-                <Button type="submit" className="home-search-button">
-                  Tìm món <span aria-hidden>↗</span>
-                </Button>
-              </div>
-              <p id="home-search-help">
-                Tìm trong bộ sưu tập cảm hứng món Việt bên dưới.
-              </p>
-            </form>
-          </div>
-          <div className="home-collection-toolbar">
-            <nav className="home-filters" aria-label="Lọc món theo khẩu vị">
-              {homeTastes.map((taste) => (
-                <Link
-                  key={taste.value}
-                  href={homeSelectionHref({
-                    query: selection.query,
-                    taste: taste.value,
-                  })}
-                  prefetch={false}
-                  aria-current={
-                    selection.taste === taste.value ? "true" : undefined
-                  }
-                >
-                  {taste.label}
-                </Link>
-              ))}
-            </nav>
-            <p className="home-result-count" role="status">
-              {dishes.length} món gợi cảm hứng
-              {selection.query && <> cho “{selection.query}”</>}
-            </p>
-          </div>
-          <HomeDishCollection photos={createDishPhotos(dishes)} />
-          {filtered && (
-            <div className="home-reset">
-              <Link href="/#mon-ngon" prefetch={false}>
-                Bỏ bộ lọc, xem tất cả món <span aria-hidden>↗</span>
-              </Link>
-            </div>
-          )}
-        </section>
-        <section className="home-invitation" aria-labelledby="invitation-title">
-          <div>
-            <p className="home-eyebrow">Hành trình tiếp theo là của bạn</p>
-            <h2 id="invitation-title">
-              Gu ăn riêng.
-              <br />
-              Chuyến đi mang dấu ấn riêng.
+
+        {/* What ANGI does: the promise on the left, the four features on the right, each a
+            way into its own stage below. */}
+        <section className="hp-says" aria-labelledby="hp-says-title">
+          <div className="hp-says-lead" data-reveal>
+            <h2 id="hp-says-title" className="hp-says-title">
+              ANGI có thể giúp bạn
             </h2>
             <p>
-              Một nơi để khám phá món hợp gu và lên kế hoạch cho những bữa ăn
-              đáng nhớ.
+              Từ bữa sáng đầu tiên đến quán cuối cùng trước khi về, ANGI lo phần
+              ăn gì, ăn ở đâu, đi thế nào. Bắt đầu bằng bài khảo sát khẩu vị
+              ngắn để gợi ý theo gu bạn ngay từ lần đầu.
             </p>
+            <Link href="/survey" prefetch={false} className="hp-action">
+              Làm khảo sát khẩu vị
+            </Link>
           </div>
-          <div className="home-invitation-actions">
-            {user ? (
-              <Link
-                href="/account"
-                prefetch={false}
-                className="button button-primary home-primary-cta"
-              >
-                Quản lý tài khoản <span aria-hidden>↗</span>
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href="/register"
-                  prefetch={false}
-                  className="button button-primary home-primary-cta"
+          <ul className="hp-features">
+            {features.map((feature) => (
+              <li key={feature.id} data-reveal>
+                <a href={`#hp-${feature.id}`} className="hp-feature">
+                  <span className="hp-feature-thumb" data-ai={!feature.photo}>
+                    {feature.photo ? (
+                      <Image src={feature.photo} alt="" fill sizes="88px" />
+                    ) : (
+                      // The assistant has no photo: a tiny chat, a question and a reply on its way.
+                      <span className="hp-ai-chat" aria-hidden="true">
+                        <span className="hp-ai-ask">Ăn gì?</span>
+                        <span className="hp-ai-reply">
+                          <span className="hp-ai-spark">✦</span>
+                          <span className="hp-ai-dots">
+                            <span />
+                            <span />
+                            <span />
+                          </span>
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                  <span className="hp-feature-text">
+                    <strong>{feature.title}</strong>
+                    <span>{feature.line}</span>
+                  </span>
+                  <span className="hp-feature-go" aria-hidden="true">
+                    →
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* How it works in four verbs: the dish on one half, the verb and the product on the other. */}
+        <section className="hp-stages" aria-label="ANGI hoạt động thế nào">
+          {stages.map((stage) => (
+            <article
+              key={stage.id}
+              id={`hp-${stage.id}`}
+              className="hp-stage"
+              aria-labelledby={`hp-${stage.id}-verb`}
+            >
+              <figure className="hp-stage-photo">
+                <Image
+                  src={stage.photo.src}
+                  alt={stage.photo.alt}
+                  fill
+                  sizes="(max-width: 860px) 100vw, 50vw"
+                />
+              </figure>
+              <div className="hp-stage-body">
+                <h2
+                  id={`hp-${stage.id}-verb`}
+                  className="hp-stage-verb"
+                  data-reveal
                 >
-                  Bắt đầu cùng ANGI <span aria-hidden>↗</span>
-                </Link>
-                <span className="home-invitation-note">
-                  Đã có tài khoản?{" "}
-                  <Link href="/login" prefetch={false}>
-                    Đăng nhập
-                  </Link>
-                </span>
-              </>
-            )}
+                  {stage.verb}
+                </h2>
+                <p className="hp-stage-text" data-reveal>
+                  {stage.text}
+                </p>
+                <div className="hp-stage-ui" data-reveal>
+                  <StageFragment id={stage.id} />
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
+
+        {/* The dish roll: prints dropped on the question it answers. */}
+        <section className="hp-roll" aria-labelledby="hp-roll-title">
+          <h2 id="hp-roll-title" className="hp-roll-title">
+            <span>Chưa biết</span>
+            <span>ăn gì?</span>
+          </h2>
+          <figure className="hp-print hp-print-a" data-reveal>
+            <Image
+              src="/assets/figma/dish-0.png"
+              alt="Bát phở bò với hành, rau thơm và đĩa giá bên cạnh"
+              fill
+              sizes="(max-width: 700px) 52vw, 26vw"
+            />
+          </figure>
+          <figure className="hp-print hp-print-b" data-reveal>
+            <Image
+              src="/assets/figma/dish-2.png"
+              alt="Chả nướng trong bát nước chấm, ăn cùng bún trắng và rau sống"
+              fill
+              sizes="(max-width: 700px) 52vw, 26vw"
+            />
+          </figure>
+          <div className="hp-roll-foot">
+            <p>Bấm quay, ANGI chọn giúp một món hợp gu cho bữa tới.</p>
+            <Link href="/roll" prefetch={false} className="hp-action">
+              Quay một món
+            </Link>
           </div>
+        </section>
+
+        {/* The community: the guides other travellers wrote after their trips. */}
+        <section className="hp-close" aria-labelledby="hp-close-title">
+          <div className="hp-close-copy" data-reveal>
+            <h2 id="hp-close-title" className="hp-close-title">
+              <span>Người đi trước</span>
+              <span>đã ăn gì?</span>
+            </h2>
+            <p className="hp-close-note">
+              Đọc cẩm nang thành viên ANGI viết sau mỗi chuyến đi, kèm lộ trình
+              họ đã ăn theo từng ngày. Tìm cảm hứng cho chuyến của bạn, rồi kể
+              lại chuyến đi của chính mình.
+            </p>
+            <div className="hp-close-choice">
+              <Link
+                href="/guides"
+                prefetch={false}
+                className="hp-action hp-action-light"
+              >
+                Khám phá cẩm nang
+              </Link>
+              <Link
+                href="/guides/new"
+                prefetch={false}
+                className="hp-action hp-action-ghost"
+              >
+                Viết cẩm nang của bạn
+              </Link>
+            </div>
+          </div>
+          {/* Three photos, tilted like prints laid on a table. */}
+          <ul className="hp-cities">
+            {communityPhotos.map((photo) => (
+              <li key={photo.src} className="hp-city" data-reveal>
+                <figure>
+                  <Image
+                    src={photo.src}
+                    alt={photo.alt}
+                    fill
+                    sizes="(max-width: 860px) 30vw, 16vw"
+                    style={{ objectPosition: photo.focus }}
+                  />
+                </figure>
+              </li>
+            ))}
+          </ul>
         </section>
       </main>
       <SiteFooter
         role={user?.role ?? null}
         links={[
-          { href: "#mon-ngon", label: "Khám phá món Việt", anchor: true },
           { href: "/dishes", label: "Tất cả món ăn" },
           { href: "/restaurants", label: "Quán ăn" },
           { href: "/guides", label: "Cẩm nang ẩm thực" },
+          { href: "/roll", label: "Hôm nay ăn gì?" },
           user
             ? { href: "/account", label: "Tài khoản của tôi" }
-            : {
-                href: "/login",
-                label: (
-                  <>
-                    Dành cho chủ nhà hàng <span aria-hidden>↗</span>
-                  </>
-                ),
-              },
+            : { href: "/login", label: "Dành cho chủ nhà hàng" },
         ]}
       />
     </div>

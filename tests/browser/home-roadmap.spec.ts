@@ -121,18 +121,16 @@ async function fill(page: Page) {
   await form(page).getByLabel("Số ngày").fill("3");
 }
 
-test("the three-field planner leads the homepage and the original hero follows it", async ({
-  page,
-}) => {
+test("the three-field planner leads the homepage", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Chuyến đi ngon,bắt đầu từ đây.",
   );
   await expect(form(page).locator("input")).toHaveCount(3);
-  const first = await page.locator("#tao-lo-trinh").boundingBox();
-  const hero = await page.locator(".home-hero").boundingBox();
-  expect(first!.y).toBeLessThan(hero!.y);
-  await expect(page.locator(".home-hero h2")).toContainText("Ăn đúng gu.");
+  // The planner is in the hero, before the first section that explains ANGI.
+  const planner = await page.locator("#tao-lo-trinh").boundingBox();
+  const says = await page.locator(".hp-says").boundingBox();
+  expect(planner!.y).toBeLessThan(says!.y);
   expect(creates).toEqual([]);
 });
 
@@ -290,7 +288,7 @@ test("province suggestions can fail while manual entry and the rest of the homep
   expect(creates).toEqual([]);
 });
 
-test("the new entry and the moved hero fit desktop and small phones", async ({
+test("the planner in the hero fits desktop and small phones", async ({
   page,
 }) => {
   const directory = join(tmpdir(), "angi-home-roadmap-starter");
