@@ -13,7 +13,7 @@ import type {
   MyBlogCardDto,
 } from "../../src/features/blogs/blog-types";
 
-import { chooseOption, expectOption } from "./select-helpers";
+import { chooseOption } from "./select-helpers";
 /**
  * Blogs ("Cẩm nang") against a local stub shaped like the API Design samples: BLOG-01..03 for
  * everybody; BLOG-04..11, BLOG-05, REP-02 and MEDIA-01 for a Traveler. The stub plays the backend's
@@ -954,10 +954,7 @@ test.describe("editor", () => {
       page.getByRole("button", { name: "Bỏ ảnh b.png" }),
     ).toBeVisible();
     expect(String(callsTo("POST", "media")[0].body)).toContain("blog");
-    await chooseOption(
-      page.getByLabel(/Không bắt buộc · chọn một lộ trình/),
-      "88",
-    );
+    await page.getByRole("radio", { name: /3 ngày ăn sập Đà Nẵng/ }).check();
     await page.getByRole("button", { name: "Đăng cẩm nang" }).click();
     await expect(page).toHaveURL(/\/guides\/101$/);
     expect(callsTo("POST", "blogs")[0].body).toEqual({
@@ -981,10 +978,9 @@ test.describe("editor", () => {
   }) => {
     await loginAs(page, "traveler");
     await page.goto("/guides/new?roadmap=89");
-    await expectOption(
-      page.getByLabel(/Không bắt buộc · chọn một lộ trình/),
-      "89",
-    );
+    await expect(
+      page.getByRole("radio", { name: /Cuối tuần ở Hà Nội/ }),
+    ).toBeChecked();
     await page.getByLabel("Tiêu đề").fill("Cuối tuần ở Hà Nội");
     await page.getByLabel("Nội dung").fill("Đi ăn phở");
     await page.getByRole("button", { name: "Đăng cẩm nang" }).click();

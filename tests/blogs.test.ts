@@ -3,6 +3,10 @@ import {
   blogError,
   blogFiltersFromParams,
   blogFiltersHref,
+  blogMapDays,
+  blogMapCallouts,
+  blogMapOpenSpots,
+  groupBlogMapStops,
   blogProblems,
   blogReportError,
   htmlToText,
@@ -227,5 +231,107 @@ describe("meals of a shared roadmap", () => {
       snack: "Ăn vặt",
       late_night: "Ăn khuya",
     });
+  });
+});
+
+describe("blog map pins", () => {
+  const stop = (
+    label: string,
+    dayNumber: number,
+    latitude: number,
+    restaurantName = "Quán A",
+  ) => ({ label, dayNumber, restaurantName, latitude, longitude: 105.85 });
+
+  it("puts the dishes of one spot on one pin, in roadmap order", () => {
+    const places = groupBlogMapStops([
+      stop("Bún chả", 1, 21.03),
+      stop("Nem rán", 1, 21.03),
+      stop("Cà phê trứng", 2, 21.04, "Quán B"),
+      stop("Bún chả", 3, 21.03),
+    ]);
+    expect(places).toHaveLength(2);
+    expect(places[0].dishes).toEqual([
+      { name: "Bún chả", days: [1, 3] },
+      { name: "Nem rán", days: [1] },
+    ]);
+    expect(places[0].restaurantNames).toEqual(["Quán A"]);
+    expect(places[1].dishes).toEqual([{ name: "Cà phê trứng", days: [2] }]);
+  });
+
+  it("keeps two restaurants at the same spot on one pin, with both names", () => {
+    const [place] = groupBlogMapStops([
+      stop("Bún đậu", 1, 21.0, "Quán A"),
+      stop("Chè", 2, 21.0, "Quán B"),
+    ]);
+    expect(place.restaurantNames).toEqual(["Quán A", "Quán B"]);
+    expect(place.dishes.map((dish) => dish.name)).toEqual(["Bún đậu", "Chè"]);
+  });
+
+  it("names the days of a dish in order", () => {
+    expect(blogMapDays([3, 1])).toBe("N1, N3");
+    expect(blogMapDays([2])).toBe("N2");
+  });
+
+  it("bends every line once and alternates the labels right and left", () => {
+    expect(blogMapCallouts([])).toEqual([]);
+    const texts = ["Bún chả", "Nem rán", "Chè", "Phở", "Bánh cuốn"];
+    const callouts = blogMapCallouts(texts);
+    expect(callouts.map((callout) => callout.side)).toEqual([
+      "right",
+      "left",
+      "right",
+      "left",
+      "right",
+    ]);
+    for (const { elbow, end, side } of callouts) {
+      // The flat part runs away from the spot, on the label's side.
+      expect(end.y).toBe(elbow.y);
+      expect(side === "right" ? end.x > elbow.x : end.x < elbow.x).toBe(true);
+      expect(side === "right" ? elbow.x > 0 : elbow.x < 0).toBe(true);
+    }
+    // Labels on one side go from above the spot to below it, never at the same height.
+    const right = callouts.filter((callout) => callout.side === "right");
+    expect(right[0].end.y).toBeLessThan(right[1].end.y);
+    expect(right[1].end.y).toBeLessThan(right[2].end.y);
+    // The same labels always get the same lines.
+    expect(blogMapCallouts(texts)).toEqual(callouts);
+  });
+
+  it("opens only the spots that have room for their labels", () => {
+    const room = { x: 100, y: 60 };
+    // Zoomed out: three spots in a heap, only the busiest one opens.
+    expect(
+      blogMapOpenSpots(
+        [
+          { x: 0, y: 0, dishes: 1 },
+          { x: 20, y: 10, dishes: 3 },
+          { x: 40, y: 0, dishes: 2 },
+        ],
+        [],
+        room,
+      ),
+    ).toEqual([false, true, false]);
+    // Zoomed in: the same spots far apart all open.
+    expect(
+      blogMapOpenSpots(
+        [
+          { x: 0, y: 0, dishes: 1 },
+          { x: 300, y: 0, dishes: 3 },
+          { x: 0, y: 200, dishes: 2 },
+        ],
+        [],
+        room,
+      ),
+    ).toEqual([true, true, true]);
+  });
+
+  it("keeps an open spot open near the limit, so it does not flicker", () => {
+    const room = { x: 100, y: 60 };
+    const spots = [
+      { x: 0, y: 0, dishes: 3 },
+      { x: 90, y: 0, dishes: 1 },
+    ];
+    expect(blogMapOpenSpots(spots, [], room)).toEqual([true, false]);
+    expect(blogMapOpenSpots(spots, [true, true], room)).toEqual([true, true]);
   });
 });

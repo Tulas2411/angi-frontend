@@ -44,6 +44,159 @@ export const blogReportReasons: { value: BlogReportReason; label: string }[] = [
  */
 export const mealLabels: Record<string, string> = { ...mealSlotLabels };
 
+/** A dish of the shared roadmap placed on the blog map. */
+export interface BlogMapStopInput {
+  label: string;
+  dayNumber: number;
+  restaurantName: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** One pin of the blog map: every dish eaten at the same spot, each with its days. */
+export interface BlogMapPlace {
+  key: string;
+  restaurantNames: string[];
+  latitude: number;
+  longitude: number;
+  dishes: { name: string; days: number[] }[];
+}
+
+/** Dish labels a spot shows before it folds the rest into "+N món khác". */
+export const blogMapSpotDishes = 6;
+
+/** The bent line from a spot to one label, in pixels from the spot (y grows downward). */
+export interface BlogMapCallout {
+  /** Where the line bends, after leaving the spot on a slant. */
+  elbow: { x: number; y: number };
+  /** Where the flat part of the line ends and the label starts. */
+  end: { x: number; y: number };
+  /** The side of the spot the label sits on. */
+  side: "left" | "right";
+}
+
+/** A small stable number in [-1, 1] from a text, so a label keeps its look between renders. */
+function wobble(text: string, salt: number) {
+  let hash = 2166136261 ^ salt;
+  for (const char of text)
+    hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
+  return ((hash >>> 0) % 2001) / 1000 - 1;
+}
+
+/**
+ * The lines that join a spot to its labels, drawn like the callouts of a diagram: each line
+ * leaves the spot on a slant, bends, then runs flat to its label. Labels alternate right and
+ * left, are spread from above the spot to below it on each side, and every line gets a
+ * slightly different angle and length (stable per label text) so they do not look ruled.
+ */
+export function blogMapCallouts(texts: string[]): BlogMapCallout[] {
+  const right = Math.ceil(texts.length / 2);
+  const left = texts.length - right;
+  return texts.map((text, index) => {
+    const side = index % 2 === 0 ? "right" : "left";
+    const slot = Math.floor(index / 2);
+    const count = side === "right" ? right : left;
+    // From 70° above the horizon down to 50° below it, evenly per side.
+    const base = count === 1 ? -55 : -70 + (slot * 120) / (count - 1);
+    const angle = ((base + wobble(text, 1) * 8) * Math.PI) / 180;
+    const reach = 40 + 7 * count + wobble(text, 2) * 6;
+    const run = 16 + wobble(text, 3) * 5;
+    const direction = side === "right" ? 1 : -1;
+    const elbow = {
+      x: Math.round(direction * Math.cos(angle) * reach),
+      y: Math.round(Math.sin(angle) * reach),
+    };
+    return {
+      elbow,
+      end: { x: Math.round(elbow.x + direction * run), y: elbow.y },
+      side,
+    };
+  });
+}
+
+/**
+ * Groups the stops that share a spot (about 1 m apart or closer) into one pin, so their
+ * labels never cover each other. A dish eaten on several days is listed once, with its days.
+ * Places and dishes keep the order of the roadmap.
+ */
+export function groupBlogMapStops(stops: BlogMapStopInput[]): BlogMapPlace[] {
+  const places = new Map<string, BlogMapPlace>();
+  for (const stop of stops) {
+    const key = `${stop.latitude.toFixed(5)},${stop.longitude.toFixed(5)}`;
+    let place = places.get(key);
+    if (!place) {
+      place = {
+        key,
+        restaurantNames: [],
+        latitude: stop.latitude,
+        longitude: stop.longitude,
+        dishes: [],
+      };
+      places.set(key, place);
+    }
+    if (!place.restaurantNames.includes(stop.restaurantName))
+      place.restaurantNames.push(stop.restaurantName);
+    const dish = place.dishes.find((entry) => entry.name === stop.label);
+    if (!dish) place.dishes.push({ name: stop.label, days: [stop.dayNumber] });
+    else if (!dish.days.includes(stop.dayNumber))
+      dish.days.push(stop.dayNumber);
+  }
+  return [...places.values()];
+}
+
+/** "N1" or "N1, N3": the days a dish of a pin is eaten on. */
+export function blogMapDays(days: number[]) {
+  return [...days]
+    .sort((a, b) => a - b)
+    .map((day) => `N${day}`)
+    .join(", ");
+}
+
+/**
+ * Room, in screen pixels, that the open labels of a spot take on each side of it. Labels
+ * spread mostly sideways, so the room is wider than tall.
+ */
+export const blogMapSpotRoom = { x: 190, y: 120 };
+
+/**
+ * Which spots open their labels at the current zoom. A spot opens only when no spot opened
+ * before it sits within the room of its labels; spots with more dishes go first, then the
+ * roadmap order. The others stay closed (a dot with the dish count), so labels never pile up
+ * when the map is zoomed out, and open one by one as the spots move apart while zooming in.
+ *
+ * `previous` holds the last answer: spots already open keep their turn first and need 15%
+ * less room to stay open, so a spot near the limit does not flicker during a zoom gesture.
+ */
+export function blogMapOpenSpots(
+  spots: { x: number; y: number; dishes: number }[],
+  previous: boolean[] = [],
+  room: { x: number; y: number } = blogMapSpotRoom,
+): boolean[] {
+  const wasOpen = (index: number) => previous[index] === true;
+  const order = spots
+    .map((spot, index) => ({ spot, index }))
+    .sort(
+      (a, b) =>
+        Number(wasOpen(b.index)) - Number(wasOpen(a.index)) ||
+        b.spot.dishes - a.spot.dishes ||
+        a.index - b.index,
+    );
+  const open: { x: number; y: number }[] = [];
+  const result = spots.map(() => false);
+  for (const { spot, index } of order) {
+    const scale = wasOpen(index) ? 0.85 : 1;
+    const clear = open.every((other) => {
+      const dx = (spot.x - other.x) / (room.x * scale);
+      const dy = (spot.y - other.y) / (room.y * scale);
+      return dx * dx + dy * dy >= 1;
+    });
+    if (!clear) continue;
+    open.push(spot);
+    result[index] = true;
+  }
+  return result;
+}
+
 export function blogDate(value: string) {
   return new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Bangkok",

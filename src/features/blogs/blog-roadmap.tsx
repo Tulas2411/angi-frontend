@@ -338,6 +338,7 @@ export function useBlogRoadmapStops(
               label: item.dishName,
               dayNumber: day.dayNumber,
               mealSlot: item.mealSlot,
+              restaurantName: item.restaurantName,
               latitude: place.latitude,
               longitude: place.longitude,
             },
