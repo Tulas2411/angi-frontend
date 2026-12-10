@@ -680,6 +680,7 @@ test("the draft card lists what to know before saving, and an older draft shows 
   ];
   conversation = { ...conversation, currentProposal: proposal };
   await open(page);
+  await openDraft(page);
   const notes = panel(page).getByRole("list", { name: "Lưu ý về bản nháp" });
   await expect(notes.getByRole("listitem")).toHaveText([
     "Lịch này chưa áp ngân sách. Khi chốt được mức nào, bạn nhắn mình để lập lại nhé.",
@@ -689,6 +690,7 @@ test("the draft card lists what to know before saving, and an older draft shows 
   proposal.snapshot.notes = null;
   await page.reload();
   await open(page);
+  await openDraft(page);
   await expect(panel(page).locator(".agent-proposal")).toBeVisible();
   await expect(panel(page).locator(".agent-proposal-notes")).toHaveCount(0);
 });
@@ -895,14 +897,14 @@ test("the map's bubble opens the small popup, which stays small until the travel
     path: "artifacts/roadmap-agent/assistant-popup-1440.png",
   });
 
-  // A suggestion is sent as a message, and a new draft does not change the size.
+  // A suggestion is sent with its command, and a new draft does not change the size.
   await panel(page)
     .getByRole("button", { name: prompts[0], exact: true })
     .click();
   await expect.poll(() => messageCalls.length).toBe(1);
   expect(messageCalls[0]).toMatchObject({
     content: prompts[0],
-    command: "chat",
+    command: "plan_trip",
   });
   await openDraft(page);
   await expect(dish(page, "r123")).toBeVisible();
