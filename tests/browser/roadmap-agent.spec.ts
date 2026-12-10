@@ -152,8 +152,17 @@ const handler: StubHandler = ({ method, url, body, onAbort }, send) => {
   if (path === "/api/v1/agent/conversations/7/confirm" && method === "POST") {
     // "Thêm vào lịch trình" saves here; a chat phrase still saves through the message turn.
     confirmCalls.push(structuredClone(body as AgentConfirmRequest));
-    if (confirmCommit) send(200, confirmCommit);
-    else send(404, null, "ROUTE_NOT_FOUND");
+    if (confirmCommit) {
+      // As on the backend, a save moves the conversation to a new version.
+      conversation = {
+        ...conversation,
+        version: conversation.version + 1,
+        currentProposal: conversation.currentProposal
+          ? { ...conversation.currentProposal, status: "committed" }
+          : null,
+      };
+      send(200, confirmCommit);
+    } else send(404, null, "ROUTE_NOT_FOUND");
     return true;
   }
   return false;
@@ -338,6 +347,12 @@ test("a draft sits folded in a card, opens over the chat and is saved with its b
   await expect(draftCard(page)).toContainText("Đã thêm");
   await expect(add).toHaveCount(0);
   await expect.poll(() => detailCalls).toBe(2);
+
+  // The next message after saving carries the conversation's new version, so it is not refused once.
+  const saved = conversation.version;
+  await chat(page, "Cảm ơn nhé");
+  await expect.poll(() => messageCalls.length).toBe(3);
+  expect(messageCalls[2].expectedConversationVersion).toBe(saved);
 });
 
 test("an open draft stays in place under a long conversation, in both panel sizes", async ({

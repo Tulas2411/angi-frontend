@@ -415,6 +415,12 @@ export function useAgentConversation({
           ...value,
           currentProposal: { ...value.currentProposal, status: "committed" },
         });
+      // Saving moves the conversation to a new version; the next message must carry it, or it is refused once as a conflict.
+      try {
+        publish(await service.get(value.conversationId));
+      } catch {
+        /* The save already succeeded; a conflict on the next message reloads the conversation. */
+      }
       await reloadRoadmap(commit);
     } catch (caught) {
       report(caught);
