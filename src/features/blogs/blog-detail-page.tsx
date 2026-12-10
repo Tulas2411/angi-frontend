@@ -22,7 +22,7 @@ import { BlogSkeleton } from "./blog-layout";
 import { BlogMap } from "./blog-map";
 import { BlogPhotos } from "./blog-photos";
 import { BlogRoadmap, useBlogDishInfo, useBlogRoadmapStops } from "./blog-roadmap";
-import { blogDate, blogError, blogReportError, blogReportReasons } from "./blog-rules";
+import { blogDate, blogError, blogReportError, blogReportReasons, groupBlogMapStops } from "./blog-rules";
 import { blogService, type BlogService } from "./blog-service";
 import type { BlogLikeDto } from "./blog-types";
 import "./blogs.css";
@@ -297,7 +297,7 @@ export function BlogDetailPage({
               </h2>
               {snapshot && (
                 <p className="blog-line">
-                  {snapshot.numDays} ngày · {stops.length} địa điểm có tọa độ
+                  {snapshot.numDays} ngày · {groupBlogMapStops(stops).length} địa điểm trên bản đồ
                 </p>
               )}
             </div>
