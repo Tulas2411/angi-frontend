@@ -51,3 +51,6 @@ next-env.d.ts
 
 # local logs of a backend started from this folder
 /.be.*.log
+
+# working files of the taste-skill design tool (direction sheet, screenshots)
+/.taste-skill/
