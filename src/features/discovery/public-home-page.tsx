@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteNav } from "@/components/site/site-nav";
 import type { AuthUserDto } from "@/features/auth/types";
+import { HomePopularGuides } from "./home-popular-guides";
 import { HomeReveal } from "./home-reveal";
 import { HomeRoadmapStart } from "./home-roadmap-start";
 import "./public-home.css";
@@ -370,13 +371,6 @@ export function PublicHomePage({ user = null }: { user?: AuthUserDto | null }) {
             </p>
             <div className="hp-close-choice">
               <Link
-                href="/guides"
-                prefetch={false}
-                className="hp-action hp-action-light"
-              >
-                Khám phá cẩm nang
-              </Link>
-              <Link
                 href="/guides/new"
                 prefetch={false}
                 className="hp-action hp-action-ghost"
@@ -401,6 +395,8 @@ export function PublicHomePage({ user = null }: { user?: AuthUserDto | null }) {
               </li>
             ))}
           </ul>
+          {/* The guides with the most likes and comments, then the way to all of them. */}
+          <HomePopularGuides />
         </section>
       </main>
       <SiteFooter
