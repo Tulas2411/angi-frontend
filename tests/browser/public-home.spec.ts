@@ -54,10 +54,98 @@ test.afterAll(async () => {
     server.close((error) => (error ? reject(error) : resolve())),
   );
 });
+/** The query of the last guide list the homepage asked for (BLOG-01). */
+let guidesQuery: URLSearchParams | null = null;
 test.beforeEach(async ({ context }) => {
   backendCalls = 0;
+  guidesQuery = null;
   await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    // The guide open in the homepage reader (BLOG-03): its story and its roadmap.
+    if (url.pathname === "/api/backend/blogs/45")
+      return route.fulfill({
+        json: {
+          success: true,
+          errorCode: null,
+          message: null,
+          data: {
+            id: 45,
+            title: "Hành trình 3 ngày ăn ở Đà Nẵng",
+            slug: "hanh-trinh-3-ngay-an-o-da-nang",
+            excerpt: "Mì Quảng, bánh xèo và hải sản ven biển.",
+            coverUrl: null,
+            author: { id: 7, displayName: "Lan Anh", avatarUrl: null },
+            hasRoadmap: true,
+            likeCount: 56,
+            commentCount: 12,
+            viewCount: 900,
+            publishedAt: "2026-11-10T08:00:00Z",
+            content:
+              "<p>Sáng đầu tiên mình ăn mì Quảng ếch ở chợ Hàn.</p><p>Chiều ra biển Mỹ Khê ăn ốc.</p>",
+            images: [],
+            roadmapId: 88,
+            roadmapSnapshot: {
+              roadmapId: 88,
+              title: "3 ngày ăn sập Đà Nẵng",
+              startDate: null,
+              numDays: 3,
+              totalCost: 750000,
+              capturedAt: "2026-11-10T08:00:00Z",
+              days: [
+                {
+                  dayNumber: 1,
+                  items: [
+                    {
+                      mealSlot: "breakfast",
+                      dishId: 1,
+                      dishName: "Mì Quảng ếch",
+                      price: 45000,
+                      restaurantId: 3,
+                      restaurantName: "Mì Quảng Bà Mua",
+                      address: "Đà Nẵng",
+                    },
+                  ],
+                },
+              ],
+            },
+            likedByMe: false,
+            isMine: false,
+            updatedAt: "2026-11-10T08:00:00Z",
+          },
+        },
+      });
+    // The popular guides of the community section, answered here so no backend is needed.
+    if (url.pathname === "/api/backend/blogs") {
+      guidesQuery = url.searchParams;
+      return route.fulfill({
+        json: {
+          success: true,
+          errorCode: null,
+          message: null,
+          data: {
+            items: [
+              {
+                id: 45,
+                title: "Hành trình 3 ngày ăn ở Đà Nẵng",
+                slug: "hanh-trinh-3-ngay-an-o-da-nang",
+                excerpt: "Mì Quảng, bánh xèo và hải sản ven biển.",
+                coverUrl: null,
+                author: { id: 7, displayName: "Lan Anh", avatarUrl: null },
+                hasRoadmap: true,
+                likeCount: 56,
+                commentCount: 12,
+                viewCount: 900,
+                publishedAt: "2026-11-10T08:00:00Z",
+              },
+            ],
+            page: 1,
+            pageSize: 4,
+            totalItems: 1,
+            totalPages: 1,
+          },
+        },
+      });
+    }
     if (url.pathname === "/api/locations/provinces")
       return route.fulfill({
         json: {
@@ -94,10 +182,24 @@ test("the planner leads the page and every feature links to its real route", asy
   await expect(
     page.locator("main").getByRole("link", { name: "Quay một món" }),
   ).toHaveAttribute("href", "/roll");
-  // The last section is the community: reading and writing guides.
+  // The last section is the community: the most engaged guides, then the full list.
   await expect(
-    page.locator("main").getByRole("link", { name: "Khám phá cẩm nang" }),
-  ).toHaveAttribute("href", "/guides");
+    page.getByRole("list", { name: "Cẩm nang được quan tâm nhất" }),
+  ).toContainText("Hành trình 3 ngày ăn ở Đà Nẵng");
+  expect(guidesQuery?.get("sort")).toBe("popular");
+  expect(guidesQuery?.get("pageSize")).toBe("4");
+  // The first guide is open for reading: its story, its roadmap and the way to the rest.
+  const reader = page.getByRole("article", {
+    name: "Hành trình 3 ngày ăn ở Đà Nẵng",
+  });
+  await expect(reader).toContainText("Sáng đầu tiên mình ăn mì Quảng ếch");
+  await expect(reader).toContainText("3 ngày ăn sập Đà Nẵng");
+  await expect(
+    reader.getByRole("link", { name: "Đọc tiếp bài viết" }),
+  ).toHaveAttribute("href", "/guides/45");
+  await expect(
+    page.locator("main").getByRole("link", { name: "Xem thêm cẩm nang" }),
+  ).toHaveAttribute("href", "/guides?sort=popular");
   await expect(
     page.locator("main").getByRole("link", { name: "Viết cẩm nang của bạn" }),
   ).toHaveAttribute("href", "/guides/new");

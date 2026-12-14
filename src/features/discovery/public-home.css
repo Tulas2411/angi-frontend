@@ -179,7 +179,8 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: center;
   gap: clamp(40px, 6vw, 112px);
-  padding: var(--hp-gap) var(--hp-margin);
+  /* The hero already ends with space under its planner; a short top keeps the two close. */
+  padding: clamp(24px, 3vw, 56px) var(--hp-margin) var(--hp-gap);
 }
 .hp-says-lead {
   display: flex;
@@ -610,7 +611,9 @@
 .hp-close {
   display: grid;
   grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
-  grid-template-areas: "copy cities";
+  grid-template-areas:
+    "copy cities"
+    "guides guides";
   align-items: center;
   column-gap: clamp(40px, 6vw, 96px);
   row-gap: 40px;
@@ -748,7 +751,8 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "copy"
-      "cities";
+      "cities"
+      "guides";
   }
   /* Stages stack: the dish on top as a wide band, then the verb and the product. */
   .hp-stage {
@@ -843,5 +847,286 @@
   }
   .home-quick-panel {
     grid-area: 2 / 1;
+  }
+}
+
+/*
+ * The most engaged guides under the community's words and photos, as a reading shelf:
+ * the list of guides on the left, the chosen guide open on the right (its cover, title,
+ * author, opening paragraphs and attached roadmap), then the way to every guide.
+ */
+.hp-guides {
+  grid-area: guides;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+.hp-guides-shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  align-items: start;
+  gap: 20px;
+}
+/* The list of guides with the link to the rest right under it. */
+.hp-guides-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.hp-guides-more-link {
+  align-self: stretch;
+}
+.hp-guides-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One guide to pick: its cover, its title, who wrote it and how much it was liked. */
+.hp-guide-pick {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--card);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+}
+.hp-guide-pick:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.hp-guide-pick[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--ink);
+}
+.hp-guide-pick:focus-visible {
+  outline: 3px solid var(--hp-field);
+  outline-offset: 2px;
+}
+.hp-guide-pick > img,
+.hp-guide-pick-initial {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.hp-guide-pick-initial {
+  display: grid;
+  place-items: center;
+  background: var(--hp-field);
+  color: var(--ink);
+  font-family: var(--font-heading);
+  font-size: 28px;
+  font-weight: 900;
+}
+.hp-guide-pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hp-guide-pick-text strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.hp-guide-pick-text > span {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* The guide open for reading, on a white sheet. */
+.hp-reader {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+}
+.hp-reader-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 21 / 8;
+  object-fit: cover;
+  background: var(--control);
+}
+.hp-reader-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 28px 32px 32px;
+}
+.hp-reader-title {
+  color: var(--ink);
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.hp-reader-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.hp-reader-byline .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+.hp-reader-byline strong {
+  color: var(--ink);
+}
+.hp-reader-byline .blog-counts {
+  margin-left: auto;
+}
+/* The opening of the story, at reading size; when it was cut, its last lines fade out. */
+.hp-reader-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.hp-reader-text p {
+  margin: 0;
+}
+.hp-reader-text[data-cut="true"] {
+  max-height: 22em;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent);
+}
+.hp-reader-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+.hp-reader-lines > span {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--control);
+}
+.hp-reader-lines > span:last-child {
+  width: 60%;
+}
+/* The roadmap the author shared, in one glance: its size and each day's meals. */
+.hp-reader-trip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--canvas);
+}
+.hp-reader-trip-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+.hp-reader-trip-head span {
+  color: var(--muted);
+}
+.hp-reader-days {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.hp-reader-days li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 8px;
+}
+.hp-reader-day {
+  font-weight: 700;
+}
+.hp-reader-more {
+  margin-top: 4px;
+}
+.hp-guide-skeleton {
+  height: 420px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.08);
+}
+.hp-guide-skeleton-list {
+  height: 360px;
+}
+.hp-guides-empty {
+  margin: 0;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 16px;
+}
+.hp-guides-more {
+  display: flex;
+  justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-guide-pick {
+    transition: none;
+  }
+}
+@media (max-width: 1000px) {
+  /* The list becomes a row of choices above the reader. */
+  .hp-guides-shelf {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hp-guides-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hp-guide-skeleton-list {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .hp-guides-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hp-guide-pick {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .hp-guide-pick > img,
+  .hp-guide-pick-initial {
+    width: 56px;
+    height: 56px;
+  }
+  .hp-reader-body {
+    padding: 20px 18px 24px;
+  }
+  .hp-reader-text {
+    font-size: 16px;
+  }
+  .hp-reader-byline .blog-counts {
+    margin-left: 0;
   }
 }
